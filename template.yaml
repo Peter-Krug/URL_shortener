@@ -1,0 +1,54 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Serverless URL Shortener
+
+Globals:
+  Function:
+    Timeout: 10
+    Runtime: python3.12
+    Environment:
+      Variables:
+        TABLE_NAME: !Ref UrlTable
+        AWS_REGION_NAME: !Ref AWS::Region
+
+Resources:
+
+  # ── Lambda-Funktion ──────────────────────────────────────────────────────────
+  UrlShortenerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: url-shortener
+      CodeUri: src/
+      Handler: handler.lambda_handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref UrlTable
+      Events:
+        Shorten:
+          Type: Api
+          Properties:
+            Path: /shorten
+            Method: POST
+        Redirect:
+          Type: Api
+          Properties:
+            Path: /{code}
+            Method: GET
+
+  # ── DynamoDB-Tabelle ─────────────────────────────────────────────────────────
+  UrlTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: url-shortener-table
+      BillingMode: PAY_PER_REQUEST   # kein Festpreis, zahle nur was du nutzt
+      AttributeDefinitions:
+        - AttributeName: code
+          AttributeType: S
+      KeySchema:
+        - AttributeName: code
+          KeyType: HASH
+
+Outputs:
+  ApiUrl:
+    Description: "Basis-URL deiner API"
+    Value: !Sub "https://${ServerlessRestApi}.execute-api.${AWS::Region}.amazonaws.com/Prod"
